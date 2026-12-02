@@ -58,8 +58,8 @@ function kcard(t) {
     return `<div class="kc">${tg}<div class="my-1.5">${p}</div><h4 class="font-bold text-[15px] leading-snug my-1.5">${esc(t.judul)}</h4>${attachment(t)}
       <div class="flex items-center gap-1.5 text-xs text-mute mb-2.5">${ic("cal", 13)} Batas: ${fmt(t.dl, { day: "numeric", month: "short", year: "numeric" })}</div>
       ${t.kendala ? `<div class="cat"><b>Catatanmu:</b> ${esc(t.kendala)}</div>` : ""}
-      <button class="btn w-full text-[12.5px] !py-2.5" data-a="pick" data-id="${t.id}">${ic("cal", 13)} Pilih Jadwal</button></div>`;
-  }
+      <div class="flex gap-2"><button class="btn flex-1 text-[12.5px] !py-2.5" data-a="pick" data-id="${t.id}">${ic("cal", 13)} Pilih Jadwal</button><button class="btn btn-soft text-[12.5px] !py-2.5 !text-bad" data-a="del" data-id="${t.id}" aria-label="Hapus tugas ${esc(t.judul)}">Hapus</button></div></div>`;
+      }
   if (t.st === "jadwal") return `<div class="kc"><span class="tag">${esc(t.mapel)} • Kelas ${esc(t.kelas)}</span><div class="my-1.5"><span class="tag">${ic("pin", 12)} ${dayLbl(t.slot.d)}, ${t.slot.t.replace(":", ".")} WIB</span></div>
       <h4 class="font-bold text-[15px] leading-snug my-1.5">${esc(t.judul)}</h4>${attachment(t)}
       <div class="flex items-center gap-2 text-xs font-bold py-2 border-t border-line mt-2"><span class="av !w-7 !h-7 !text-[11px]" style="background:${m.col}">${m.ini}</span>${m.n} (${m.u})</div>
@@ -98,8 +98,18 @@ $("#sortBtn").onclick = () => { byNew = !byNew; board(); toast(byNew ? "Diurutka
 $("#kan").onclick = async e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const t = tasks.find(x => x.id == b.dataset.id), a = b.dataset.a;
+  if (!t) return;
   if (a === "pick") { bk.task = t.id; bk.mentor = t.mentor; side(); show("jadwal"); toast("Pilih mentor dan jam sesi, lalu konfirmasi."); }
   if (a === "loc") toast("Lokasi sesi: " + LOKASI);
+  if (a === "del") {
+    const yes = await UI.confirm({ title: "Hapus tugas ini?", text: `"${t.judul}" dan lampirannya akan dihapus permanen dan tidak bisa dikembalikan.`, icon: "al", tone: "danger", ok: "Ya, hapus", cancel: "Batal" });
+    if (!yes) return;
+    try {
+      const att = await Store.remove(t.id, SESSION.id);
+      if (att) try { await Attachments.remove(att.id); } catch {}   // gagal hapus berkas tidak membatalkan penghapusan tugas
+      all(); toast("Tugas dihapus.");
+    } catch (error) { all(); toast(error.message); }
+  }
 };
 
 /* ---------- Form unggah ---------- */

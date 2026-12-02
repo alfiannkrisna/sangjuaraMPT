@@ -80,6 +80,21 @@ const Store = (() => {
       t.rating = { stars, comment: comment.trim(), at: Core.date() };
     });
   }
+
+    async function remove(id, studentId) {
+    let attachment = null;
+    await update(s => {
+      const i = s.tasks.findIndex(x => x.id === id);
+      if (i < 0) throw Error("Tugas tidak ditemukan. Mungkin sudah dihapus atau diubah.");
+      const t = s.tasks[i];
+      if (studentId && t.studentId !== studentId) throw Error("Kamu hanya bisa menghapus tugasmu sendiri.");
+      if (t.st !== "baru") throw Error("Hanya tugas berstatus Menunggu Jadwal yang bisa dihapus.");
+      attachment = t.attachment || null;
+      s.tasks.splice(i, 1);
+    });
+    return attachment;   // dipakai pemanggil untuk menghapus berkas di IndexedDB
+  }
+
   function subscribe(fn) { addEventListener("storage", e => { if (e.key === KEY || e.key === null) fn(); }); }
-return { KEY, seed, validate, load, update, create, manage, rate, subscribe };})();
+return { KEY, seed, validate, load, update, create, manage, rate, remove, subscribe };})();
 if (typeof module !== "undefined") module.exports = Store;
