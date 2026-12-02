@@ -25,8 +25,7 @@ const Core = (() => {
     if (!M.some(m => m.id === mentor)) return "Mentor tidak valid.";
     if (!validDate(d) || !TIMES.includes(h)) return "Pilih tanggal dan jam sesi yang valid.";
     if (d < date(now) || new Date(`${d}T${h}:00+07:00`) <= now) return "Tanggal atau jam sesi sudah lewat.";
-    if (!state.avail[mentor]?.[h]) 
-       "Slot mentor sedang dinonaktifkan.";
+    if (!state.avail[mentor]?.[h]) return "Slot mentor sedang dinonaktifkan.";
     if (state.tasks.some(x => x.id !== task.id && x.st === "jadwal" && x.slot.d === d && x.slot.t === h && (x.mentor === mentor || x.studentId === task.studentId))) return "Jadwal bentrok dengan sesi mentor atau siswa lain.";
     return "";
   }

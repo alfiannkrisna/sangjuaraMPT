@@ -16,8 +16,12 @@ const kcls = k => k === "Sulit" ? "tag-r" : k === "Sedang" ? "tag-y" : "!bg-okbg
 
 /* ---------- Umum ---------- */
 function show(t) {
+  /* "antrean" bukan tab lagi: arahkan ke Beranda lalu gulir ke bagian antrean di bawahnya. */
+  const toQueue = t === "antrean";
+  if (toQueue) t = "beranda";
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t));
-  ["beranda", "antrean", "jadwal", "riwayat"].forEach(x => $("#p-" + x).hidden = x !== t);
+  ["beranda", "jadwal", "riwayat"].forEach(x => $("#p-" + x).hidden = x !== t);
+  if (toQueue) $("#antrean").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.t));
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
@@ -39,10 +43,12 @@ $("#me").textContent = S.ini;
 /* ---------- Beranda: hero ---------- */
 function hero() {
   const baru = tasks.filter(t => t.st === "baru"), urgent = baru.filter(t => level(t) === "Tinggi").length;
+  /* "Menunggu" = semua tugas yang belum selesai (baru + dijadwalkan). Turun saat mentor menandai sesi selesai. */
+  const menunggu = tasks.filter(t => t.st !== "selesai").length;
   const hari = tasks.filter(t => t.st === "jadwal" && t.slot.d === add(0)).sort((a, b) => when(a) - when(b));
   const tuntas = Core.weekly(tasks);
   $("#hello").textContent = "Halo, " + S.name + "!";
-  $("#helloSub").textContent = baru.length ? `Ada ${baru.length} tugas menunggu. Yang paling mendesak sudah diurutkan di bagian atas antrean.` : "Semua tugas sudah ditangani. Kerja bagus!";
+  $("#helloSub").textContent = menunggu ? `Ada ${menunggu} tugas menunggu. Yang paling mendesak sudah diurutkan di bagian atas antrean.` : "Semua tugas sudah ditangani. Kerja bagus!";
   const box = (i, big, sm, r) => `<div class="stat"><span class="w-[42px] h-[42px] rounded-xl bg-white/15 grid place-items-center shrink-0">${ic(i, 20)}</span><div class="flex-1 min-w-0"><b class="block text-[22px] font-extrabold">${big}</b><span class="text-[13px] opacity-90">${sm}</span></div><em class="not-italic text-[11.5px] font-bold opacity-80">${r}</em></div>`;
   $("#stats").innerHTML =
     box("clip", baru.length + " Perlu ditangani", "Menunggu penjadwalan sesi", urgent ? urgent + " MENDESAK" : "AMAN") +
@@ -77,12 +83,12 @@ function dlPill(t) {
 function card(t) {
   const lv = level(t), c = { Tinggi: "#E5484D", Sedang: "#FFC21A", Rendah: "#16A34A" }[lv];
   const lc = lv === "Tinggi" ? "tag-r" : lv === "Sedang" ? "tag-y" : "!bg-okbg !text-okt";
-  return `<article class="card !p-5 !mb-3.5" style="border-left:5px solid ${c}">
+  return `<article class="card !p-5 !mb-0 flex flex-col h-full" style="border-left:5px solid ${c}">
     <div class="flex flex-wrap items-center gap-2 mb-2"><span class="tag">${esc(t.mapel)}</span><span class="tag ${kcls(t.kes)}">Kesulitan: ${t.kes}</span>${dlPill(t)}<span class="tag ${lc} ml-auto">Prioritas ${lv}</span></div>
     <h3 class="text-[17px] font-extrabold">${esc(t.judul)}</h3>${attachment(t)}
     <div class="flex flex-wrap items-center gap-2 text-sm text-mute my-1.5"><span class="av !w-7 !h-7 !text-[11px] bg-brand">${ini(t.siswa)}</span><b class="text-ink">${esc(t.siswa)}</b> · ${esc(t.kelas)}${t.st === "jadwal" ? `<span class="tag">${ic("pin", 12)} ${dayLbl(t.slot.d)}, ${t.slot.t.replace(":", ".")} WIB</span>` : ""}</div>
     ${t.kendala ? `<div class="cat"><b>Kendala siswa:</b> ${esc(t.kendala)}</div>` : ""}
-    <div class="flex flex-wrap gap-2"><button class="btn btn-sm" data-a="open" data-id="${t.id}">${t.st === "baru" ? "Jadwalkan / kelola" : "Kelola tugas"}</button><button class="btn btn-wa btn-sm" data-a="wa" data-id="${t.id}">${ic("chat", 13)} Chat siswa</button></div>
+    <div class="flex flex-wrap gap-2" style="margin-top:auto;padding-top:4px"><button class="btn btn-sm" data-a="open" data-id="${t.id}">${t.st === "baru" ? "Jadwalkan / kelola" : "Kelola tugas"}</button><button class="btn btn-wa btn-sm" data-a="wa" data-id="${t.id}">${ic("chat", 13)} Chat siswa</button></div>
   </article>`;
 }
 function list() {
@@ -98,7 +104,7 @@ function list() {
   const sorters = { p: (a, b) => score(b) - score(a) || a.dl.localeCompare(b.dl), d: (a, b) => a.dl.localeCompare(b.dl), k: (a, b) => KES[b.kes] - KES[a.kes] || a.dl.localeCompare(b.dl) };
   l.sort(sorters[f.so]);
   $("#cnt").textContent = l.length + " tugas";
-  $("#list").innerHTML = l.length ? l.map(card).join("") : `<div class="card text-center text-mute">Tidak ada tugas yang cocok dengan filter.</div>`;
+  $("#list").innerHTML = l.length ? l.map(card).join("") : `<div class="card !mb-0 text-center text-mute col-span-full">Tidak ada tugas yang cocok dengan filter.</div>`;
 }
 $("#q").oninput = e => { f.q = e.target.value; list(); };
 $("#fm").onchange = e => { f.mapel = e.target.value; list(); };
@@ -120,11 +126,11 @@ $("#list").onclick = e => {
 $("#dTm").innerHTML = TIMES.map(t => `<option value="${t}">${t.replace(":", ".")} WIB</option>`).join("");
 const toggleJ = () => $("#dJ").hidden = $("#dSt").value !== "jadwal";
 $("#dSt").onchange = toggleJ;
-function openDlg(t) {
+function openDlg(t, status) {
   $("#dlg [data-dialog-status]")?.remove();
   editing = { ...t, revision: state.revision };
   $("#dT").textContent = t.judul; $("#dS").textContent = t.siswa + " · " + t.kelas + " · " + t.mapel + " · Kesulitan " + t.kes;
-  $("#dK").textContent = t.kendala || "Siswa tidak menuliskan kendala."; $("#dSt").value = t.st;
+  $("#dK").textContent = t.kendala || "Siswa tidak menuliskan kendala."; $("#dSt").value = status || t.st;
   $("#dD").value = t.slot ? t.slot.d : add(1); $("#dD").min = add(0); $("#dTm").value = t.slot ? t.slot.t : TIMES.find(x => avail[x]) || TIMES[0];
   $("#dN").value = t.cat || ""; toggleJ(); $("#dlg").showModal();
 }
@@ -148,7 +154,7 @@ $("#dOk").onclick = async () => {
 };
 
 /* ---------- Jadwal sesi: mode Jadwal ---------- */
-const sesiRow = t => `<div class="row"><div class="flex items-center gap-3"><b class="w-14 text-brand">${t.slot.t.replace(":", ".")}</b><div><b>${esc(t.judul)}</b><div class="text-[13px] text-mute">${esc(t.siswa)} · ${esc(t.kelas)}</div></div></div><div class="flex gap-2"><button class="btn btn-sm" data-a="start" data-id="${t.id}">${ic("pin", 13)} Mulai sesi</button><button class="btn btn-soft btn-sm" data-a="open" data-id="${t.id}">Ubah</button></div></div>`;
+const sesiRow = t => `<div class="row"><div class="flex items-center gap-3"><b class="w-14 text-brand">${t.slot.t.replace(":", ".")}</b><div><b>${esc(t.judul)}</b><div class="text-[13px] text-mute">${esc(t.siswa)} · ${esc(t.kelas)}</div></div></div><div class="flex gap-2"><button class="btn btn-sm" data-a="start" data-id="${t.id}">${ic("pin", 13)} Mulai sesi</button><button class="btn btn-soft btn-sm" data-a="open" data-id="${t.id}">Ubah</button><button class="btn btn-sun btn-sm" data-a="done" data-id="${t.id}">${ic("ok", 13)} Selesaikan</button></div></div>`;
 
 function sesi() {
   const l = tasks.filter(t => t.st === "jadwal").sort((a, b) => when(a) - when(b)), g = {};
@@ -186,7 +192,9 @@ $("#calGrid").onclick = e => {
 const sesiClick = e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const t = tasks.find(x => x.id == b.dataset.id);
-  if (b.dataset.a === "open") openDlg(t); else toast("Sesi dengan " + t.siswa + " dimulai (tatap muka di " + LOKASI + ").");
+  if (b.dataset.a === "open") openDlg(t);
+  else if (b.dataset.a === "done") openDlg(t, "selesai");
+  else toast("Sesi dengan " + t.siswa + " dimulai (tatap muka di " + LOKASI + ").");
 };
 $("#sesi").onclick = sesiClick; $("#kalDetail").onclick = sesiClick;
 $("#avail").onchange = async e => {
