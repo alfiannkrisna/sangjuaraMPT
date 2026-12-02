@@ -22,6 +22,7 @@ function show(t) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t));
   ["beranda", "jadwal", "riwayat"].forEach(x => $("#p-" + x).hidden = x !== t);
   if (toQueue) $("#antrean").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (t === "riwayat" && state) chart();              // gambar ulang dengan lebar kartu yang sebenarnya (saat tab terlihat)
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.t));
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
@@ -212,10 +213,63 @@ function hist() {
     ${t.rating ? `<div class="cat !mb-0"><b class="text-warnt" aria-label="${t.rating.stars} dari 5 bintang">${stars(t.rating.stars)}</b> ${t.rating.comment ? esc(t.rating.comment) : "<i>Tanpa komentar</i>"}</div>` : `<div class="text-[12.5px] text-mute">Siswa belum mengisi penilaian.</div>`}</div>`).join("") : `<div class="card text-center text-mute col-span-full">Belum ada riwayat.</div>`;
 }
 
+/* ---------- Riwayat: statistik tugas masuk per hari (line chart, real time dari Store) ----------
+   Sumber data: SEMUA tugas siswa (state.tasks), dihitung per t.createdAt (tanggal WIB), Senin–Minggu.
+   Digambar ulang setiap all() berjalan: perubahan di tab lain (event "storage"), fokus tab, dan interval 60 detik. */
+let wk = 0;                                                    // 0 = pekan ini, -1 = pekan lalu, dst.
+const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const nf = n => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+function chart() {
+  if ($("#p-riwayat").hidden) return;                          // lebar kartu baru terbaca saat tab terlihat
+  const d = Core.dailyIncoming(state.tasks, wk), prev = Core.dailyIncoming(state.tasks, wk - 1), today = Core.date();
+  const undated = state.tasks.filter(t => !t.createdAt).length;
+
+  /* Kartu ringkasan */
+  const pi = d.peak ? d.days.findIndex(x => x.d === d.peak) : -1;
+  $("#wkTiles").innerHTML = tile(d.total, "Total tugas masuk", "bg-tagb text-brand") + tile(nf(d.avg), "Rata-rata per hari", "bg-soft text-ink") +
+    tile(pi >= 0 ? HARI[pi] : "–", pi >= 0 ? `Hari tersibuk (${d.max} tugas)` : "Hari tersibuk", "bg-warnbg text-warnt");
+
+  /* Navigasi pekan + penanda real time */
+  $("#wkLbl").textContent = (wk === 0 ? "Pekan ini · " : wk === -1 ? "Pekan lalu · " : "") + fmt(d.start, { day: "numeric", month: "short" }) + " – " + fmt(d.end, { day: "numeric", month: "short" });
+  $("#wkPrev").disabled = wk <= -26; $("#wkNext").disabled = wk >= 0; $("#wkNow").hidden = wk === 0;
+  $("#wkLive").textContent = "● Real-time · diperbarui " + new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).replace(":", ".") + " WIB";
+  $("#wkNote").textContent = `Pekan sebelumnya: ${prev.total} tugas.` + (wk === 0 ? " Hari yang belum tiba tidak digambar." : "") +
+    (undated ? ` ${undated} tugas lama tanpa tanggal masuk tidak dihitung.` : "");
+
+  /* Geometri grafik: skala 1:1 terhadap lebar kartu agar teks tetap terbaca di HP */
+  const W = Math.min(720, Math.max(300, Math.round($("#wkChart").clientWidth) || 640)), narrow = W < 480;
+  const H = narrow ? 250 : 280, L = narrow ? 30 : 40, R = narrow ? 14 : 22, T = 30, B = 46, iw = W - L - R, ih = H - T - B;
+  const step = Math.max(1, Math.ceil(Math.max(d.max, 3) / 4)), top = step * 4;   // sumbu Y bilangan bulat, 4 sekat
+  const X = i => L + i * iw / 6, Y = v => T + ih - v / top * ih;
+  const f1 = n => n.toFixed(1), pts = d.days.map((x, i) => x.future ? null : [X(i), Y(x.n)]).filter(Boolean);
+  const line = pts.map((p, i) => (i ? "L" : "M") + f1(p[0]) + " " + f1(p[1])).join(" ");
+  const area = pts.length ? `${line} L${f1(pts[pts.length - 1][0])} ${f1(Y(0))} L${f1(pts[0][0])} ${f1(Y(0))} Z` : "";
+  const grid = Array.from({ length: 5 }, (_, k) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(k * step))}" y2="${f1(Y(k * step))}" style="stroke:var(--line)" stroke-width="${k ? 1 : 1.5}" ${k ? 'stroke-dasharray="4 4"' : ""}/>
+    <text x="${L - 8}" y="${f1(Y(k * step) + 4)}" text-anchor="end" font-size="12" style="fill:var(--mute)">${k * step}</text>`).join("");
+  const dots = d.days.map((x, i) => {
+    const full = fmt(x.d, { weekday: "long", day: "numeric", month: "long" }), now = x.d === today, hi = d.max > 0 && x.n === d.max;
+    const lab = `<text x="${f1(X(i))}" y="${f1(T + ih + 18)}" text-anchor="middle" font-size="13" font-weight="${now ? 800 : 600}" style="fill:${now ? "var(--blue)" : "var(--mute)"}" ${x.future ? 'opacity=".45"' : ""}>${HARI[i]}</text>
+      <text x="${f1(X(i))}" y="${f1(T + ih + 35)}" text-anchor="middle" font-size="12" font-weight="${now ? 800 : 500}" style="fill:${now ? "var(--blue)" : "var(--mute)"}" ${x.future ? 'opacity=".45"' : ""}>${Number(x.d.slice(8))}</text>`;
+    if (x.future) return lab;
+    return lab + `<g><circle cx="${f1(X(i))}" cy="${f1(Y(x.n))}" r="${now ? 7 : 5}" style="fill:${now ? "var(--blue)" : "var(--card)"};stroke:${now ? "#FFC21A" : "var(--blue)"}" stroke-width="${now ? 3 : 2.5}"/>
+      <text x="${f1(X(i))}" y="${f1(Y(x.n) - 13)}" text-anchor="middle" font-size="13" font-weight="800" style="fill:${hi ? "var(--warnt)" : "var(--ink)"}">${x.n}</text>
+      <circle cx="${f1(X(i))}" cy="${f1(Y(x.n))}" r="16" fill="transparent"><title>${full}: ${x.n} tugas masuk${now ? " (hari ini)" : ""}</title></circle></g>`;
+  }).join("");
+  const label = `Grafik garis tugas masuk per hari, ${fmt(d.start, { day: "numeric", month: "long" })} sampai ${fmt(d.end, { day: "numeric", month: "long" })}. ` + d.days.map((x, i) => `${HARI[i]} ${x.future ? "belum tiba" : x.n}`).join(", ") + ".";
+  $("#wkChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}" style="display:block;height:auto;overflow:visible">
+    <defs><linearGradient id="wkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3DDB" stop-opacity=".22"/><stop offset="1" stop-color="#3A3DDB" stop-opacity="0"/></linearGradient></defs>
+    ${grid}${area ? `<path d="${area}" fill="url(#wkFill)"/>` : ""}${line ? `<path d="${line}" fill="none" style="stroke:var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${dots}
+    ${d.total === 0 ? `<text x="${f1(W / 2)}" y="${f1(T + ih / 2 - 10)}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--mute)">Belum ada tugas masuk${wk === 0 ? " pekan ini" : " pada pekan ini"}</text>` : ""}</svg>`;
+}
+$("#wkPrev").onclick = () => { wk = Math.max(-26, wk - 1); chart(); };
+$("#wkNext").onclick = () => { wk = Math.min(0, wk + 1); chart(); };
+$("#wkNow").onclick = () => { wk = 0; chart(); };
+addEventListener("resize", () => { if (state) chart(); });
+
 function all() {
   state = Store.load(); avail = state.avail[S.id];
   tasks = state.tasks.filter(t => t.st === "baru" || t.mentor === S.id);
-  hero(); list(); sesi(); kal(); hist(); beranda(); UI.refreshNotif();
+  hero(); list(); sesi(); kal(); hist(); chart(); beranda(); UI.refreshNotif();
 }
 const lk = $("#lokasi"); if (lk) lk.textContent = LOKASI;
 try { all(); initDashboard("mentor", all); } catch (error) { fatal(error); }

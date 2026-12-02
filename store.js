@@ -4,9 +4,9 @@ const Store = (() => {
   function seed() {
     const avail = Object.fromEntries(Core.M.map(m => [m.id, Object.fromEntries(Core.TIMES.map(t => [t, true]))]));
     return { version: 1, revision: 0, avail, prefs: {}, tasks: [
-      { id: "sample-1", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Turunan Implisit No. 4b", mapel: "Matematika Minat", kes: "Sulit", dl: Core.add(2), kendala: "Macet di aturan rantai.", st: "baru", mentor: "d" },
-      { id: "sample-2", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Stoikiometri", mapel: "Kimia", kes: "Sedang", dl: Core.add(4), kendala: "Menentukan pereaksi pembatas.", st: "jadwal", mentor: "d", slot: { d: Core.add(1), t: "16:30" } },
-      { id: "sample-3", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Persamaan Kuadrat", mapel: "Matematika Wajib", kes: "Mudah", dl: Core.add(-2), st: "selesai", mentor: "d", completedAt: Core.add(-1), cat: "Dibahas pemfaktoran dan rumus abc." }
+      { id: "sample-1", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Turunan Implisit No. 4b", mapel: "Matematika Minat", kes: "Sulit", dl: Core.add(2), kendala: "Macet di aturan rantai.", st: "baru", mentor: "d", createdAt: Core.add(-1) },
+      { id: "sample-2", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Stoikiometri", mapel: "Kimia", kes: "Sedang", dl: Core.add(4), kendala: "Menentukan pereaksi pembatas.", st: "jadwal", mentor: "d", slot: { d: Core.add(1), t: "16:30" }, createdAt: Core.add(-3) },
+      { id: "sample-3", studentId: "siswa", siswa: "Alfian K.", kelas: "XII", judul: "Persamaan Kuadrat", mapel: "Matematika Wajib", kes: "Mudah", dl: Core.add(-2), st: "selesai", mentor: "d", completedAt: Core.add(-1), cat: "Dibahas pemfaktoran dan rumus abc.", createdAt: Core.add(-4) }
     ] };
   }
   function validate(s) {
@@ -20,6 +20,7 @@ const Store = (() => {
       if (t.attachment && (typeof t.attachment.id !== "string" || typeof t.attachment.name !== "string" || !Number.isInteger(t.attachment.size) || t.attachment.size <= 0 || t.attachment.size > 10 * 1024 * 1024)) throw Error("Metadata lampiran tidak valid.");
       if (t.cat !== undefined && (typeof t.cat !== "string" || t.cat.length > 4000)) throw Error("Catatan maksimal 4000 karakter.");
       if (t.rating !== undefined && (t.st !== "selesai" || !Number.isInteger(t.rating.stars) || t.rating.stars < 1 || t.rating.stars > 5 || typeof (t.rating.comment ?? "") !== "string" || (t.rating.comment ?? "").length > 1000)) throw Error("Data penilaian tidak valid.");
+      if (t.createdAt !== undefined && !Core.validDate(t.createdAt)) throw Error("Tanggal masuk tugas tidak valid.");
       ids.add(t.id);
     }
     return s;
@@ -45,7 +46,7 @@ const Store = (() => {
     return update(s => {
       if (!data.judul?.trim() || data.judul.length > 200) throw Error("Judul wajib diisi, maksimal 200 karakter.");
       if (!Core.validDate(data.dl) || data.dl < Core.date()) throw Error("Deadline tidak boleh kosong atau lampau.");
-      s.tasks.unshift({ ...data, id: crypto.randomUUID(), st: "baru", mentor: "d" });
+      s.tasks.unshift({ ...data, id: crypto.randomUUID(), st: "baru", mentor: "d", createdAt: Core.date() });
     });
   }
   async function manage(id, changes, revision) {

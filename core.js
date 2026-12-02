@@ -46,6 +46,22 @@ const Core = (() => {
     const start = add(-((weekday + 6) % 7) + offset * 7, today), end = add(7, start);
     return tasks.filter(t => t.st === "selesai" && t.completedAt >= start && t.completedAt < end).length;
   }
+  /* Senin awal pekan (WIB). offset 0 = pekan ini, -1 = pekan lalu, dst. Rumus sama dengan weekly(). */
+  function weekStart(offset = 0, now = new Date()) {
+    const today = date(now), weekday = new Date(today).getUTCDay();
+    return add(-((weekday + 6) % 7) + offset * 7, today);
+  }
+  /* Statistik tugas yang MASUK per hari pada satu pekan (Senin–Minggu), dihitung dari t.createdAt (tanggal WIB).
+     Hari yang belum tiba bernilai null (tidak digambar). Tugas tanpa createdAt (data lama) tidak dihitung. */
+  function dailyIncoming(tasks, offset = 0, now = new Date()) {
+    const start = weekStart(offset, now), today = date(now);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = add(i, start), future = d > today;
+      return { d, future, n: future ? null : tasks.filter(t => t.createdAt === d).length };
+    });
+    const past = days.filter(x => !x.future), total = past.reduce((a, x) => a + x.n, 0), max = past.reduce((a, x) => Math.max(a, x.n), 0);
+    return { start, end: add(6, start), days, total, max, avg: past.length ? total / past.length : 0, peak: max > 0 ? past.find(x => x.n === max).d : null };
+  }
     function ratingStats(tasks, mentor) {
     const done = tasks.filter(t => t.st === "selesai" && t.mentor === mentor);
     const rated = done.filter(t => t.rating);
@@ -64,6 +80,6 @@ const Core = (() => {
     return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => { const d = add(i - lead, first); return { d, in: d.startsWith(ym) }; });
   }
   const addMonth = (ym, n) => { const [y, m] = ym.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
-    return { TIMES, MAPEL, KES, LOKASI, M, date, validDate, add, dd, fmt, dayLbl, when, scheduleError, fileError, phone, weekly, ratingStats, monthCount, monthGrid, addMonth };
+    return { TIMES, MAPEL, KES, LOKASI, M, date, validDate, add, dd, fmt, dayLbl, when, scheduleError, fileError, phone, weekly, weekStart, dailyIncoming, ratingStats, monthCount, monthGrid, addMonth };
 })();
 if (typeof module !== "undefined") module.exports = Core;

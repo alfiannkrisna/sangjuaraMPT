@@ -23,6 +23,7 @@ Untuk mencoba dua role bersamaan, **hapus centang Ingat saya** pada kedua login 
 - Kembali ke antrean membersihkan slot dan tanggal selesai. Tanggal selesai terpisah dari tanggal sesi. Statistik pekanan Senin–Minggu berdasarkan tanggal penyelesaian. Target 18 soal adalah target demo, bukan hasil penilaian.
 - Lampiran PDF/JPG/PNG maksimal 10 MB per berkas disimpan di IndexedDB `sj-files`, object store `files`. Dapat diunduh siswa dan mentor; berkas seed tidak tersedia karena seed tidak melampirkan berkas. Pemeriksaan tipe/ekstensi bukan antivirus.
 - Kuota/storage yang diblokir menampilkan kesalahan; data rusak tidak di-reset otomatis. Data dapat hilang jika browser dibersihkan atau mode privat berakhir. Tidak tersedia backup otomatis.
+- Statistik **Tugas Masuk** (tab Riwayat panel mentor): line chart jumlah tugas siswa per hari, Senin–Minggu WIB, dihitung dari `createdAt` yang dicatat saat tugas dikirim. Digambar ulang otomatis lewat event `storage`, fokus tab, dan interval 60 detik, jadi mengikuti data browser yang sama (bukan server). Tugas lama tanpa `createdAt` tidak dihitung.
 - Tema, preferensi pengingat dan status baca notifikasi persisten. Demo **tidak mengirim WhatsApp otomatis**. Mentor hanya mendapat tautan `wa.me` jika siswa menyimpan nomor Indonesia valid. Kontak tutor jaga dan halaman kebijakan/bantuan belum dikonfigurasi dan dilabeli sebagai demo/segera hadir.
 
 ## Reset lokal

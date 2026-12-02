@@ -75,3 +75,22 @@ test('Sesi dibangun ulang dari role whitelist, bukan home dari storage', () => {
   assert.equal(localStorage.getItem('sj-session'), null);
   assert.equal(SJ.login('mentor', 'mentor@sangjuara.id', 'wrong', true), null);
 });
+test('Statistik tugas masuk per hari: Senin–Minggu WIB, hari mendatang null, data lama tanpa createdAt tidak dihitung', () => {
+  const now = new Date('2026-11-18T05:00Z');                      // Rabu 18 Nov 2026, 12.00 WIB
+  assert.equal(Core.weekStart(0, now), '2026-11-16');
+  assert.equal(Core.weekStart(-1, now), '2026-11-09');
+  const tasks = ['2026-11-16', '2026-11-16', '2026-11-18', '2026-11-15', '2026-11-19'].map(createdAt => ({ createdAt })).concat([{}]);
+  const w = Core.dailyIncoming(tasks, 0, now);
+  assert.deepEqual(w.days.map(x => x.n), [2, 0, 1, null, null, null, null]);
+  assert.equal(w.total, 3); assert.equal(w.max, 2); assert.equal(w.peak, '2026-11-16'); assert.equal(w.avg, 1);
+  assert.equal(Core.dailyIncoming(tasks, -1, now).total, 1);       // 15 Nov jatuh di pekan sebelumnya (Minggu)
+  const kosong = Core.dailyIncoming([], 0, now); assert.equal(kosong.peak, null); assert.equal(kosong.total, 0);
+  const utc = Core.dailyIncoming([{ createdAt: '2026-11-17' }], 0, new Date('2026-11-16T18:00Z'));   // 01.00 WIB Selasa
+  assert.equal(utc.days[1].n, 1);
+});
+test('Tugas baru dicatat dengan tanggal masuk (WIB) dan data lama tanpa createdAt tetap valid', async () => {
+  await Store.create({ studentId: 'siswa', siswa: 'Alfian K.', kelas: 'XII', judul: 'Soal baru', mapel: 'Fisika', kes: 'Sedang', dl: Core.add(2) });
+  const s = Store.load(); assert.equal(s.tasks[0].createdAt, Core.date());
+  delete s.tasks[1].createdAt; assert.ok(Store.validate(s));
+  s.tasks[1].createdAt = '2026-13-45'; assert.throws(() => Store.validate(s), /tanggal masuk/i);
+});

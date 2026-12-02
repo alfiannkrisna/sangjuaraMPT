@@ -125,6 +125,23 @@
 
 <!-- ===== Riwayat ===== -->
 <section id="p-riwayat" class="mt-6" hidden>
+  <!-- Statistik beban kerja: tugas masuk per hari. Digambar ulang otomatis dari data Store (lihat chart() di mentor.js). -->
+  <div class="card" id="wk" aria-labelledby="wkT">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <h2 class="text-xl font-extrabold" id="wkT">Statistik Tugas Masuk</h2>
+      <span class="tag !bg-okbg !text-okt" id="wkLive"></span>
+      <div class="ml-auto max-sm:ml-0 max-sm:basis-full flex items-center justify-between gap-1.5">
+        <button type="button" class="ib bg-soft" id="wkPrev" aria-label="Pekan sebelumnya">‹</button>
+        <b class="text-sm text-center px-1" id="wkLbl" aria-live="polite"></b>
+        <button type="button" class="ib bg-soft" id="wkNext" aria-label="Pekan berikutnya">›</button>
+        <button type="button" class="btn btn-soft btn-sm" id="wkNow" hidden>Pekan ini</button>
+      </div>
+    </div>
+    <p class="sub">Jumlah tugas baru dari siswa yang masuk ke antrean tiap hari. Pakai untuk mengevaluasi beban kerja dan menyiapkan slot.</p>
+    <div class="grid gap-3 mb-4" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="wkTiles"></div>
+    <div id="wkChart"></div>
+    <p class="text-xs text-mute mt-2" id="wkNote"></p>
+  </div>
   <div class="card"><h2 class="text-xl font-extrabold">Riwayat pembahasan</h2><p class="sub !mb-0">Tugas yang sudah selesai beserta catatan pembahasan dan penilaian siswa.</p></div>
   <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(290px,1fr))]" id="hist"></div>
 </section>
