@@ -116,6 +116,64 @@ const Core = (() => {
     const past = days.filter(x => !x.future), total = past.reduce((a, x) => a + x.n, 0), max = past.reduce((a, x) => Math.max(a, x.n), 0);
     return { start, end: add(6, start), days, total, max, avg: past.length ? total / past.length : 0, peak: max > 0 ? past.find(x => x.n === max).d : null };
   }
+  /* Gap per hari pada pekan terpilih (Senin–Minggu):
+     incoming = jumlah tugas masuk (createdAt === d)
+     completed = jumlah tugas selesai (st === "selesai" && completedAt === d)
+     gap = incoming - completed (positif = backlog/belum tuntas di hari itu; negatif = penyelesaian melebihi masuk) */
+  function dailyGap(tasks, offset = 0, now = new Date()) {
+    const start = weekStart(offset, now), today = date(now);
+    const doneTasks = tasks.filter(t => t.st === "selesai" && validDate(t.completedAt));
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = add(i, start);
+      const future = d > today;
+      if (future) {
+        return { d, future: true, incoming: null, completed: null, gap: null, absGap: 0 };
+      }
+      const incoming = tasks.filter(t => t.createdAt === d).length;
+      const completed = doneTasks.filter(t => t.completedAt === d).length;
+      const gap = incoming - completed;
+      return { d, future: false, incoming, completed, gap, absGap: Math.abs(gap) };
+    });
+    const past = days.filter(x => !x.future);
+    const totalIncoming = past.reduce((a, x) => a + x.incoming, 0);
+    const totalCompleted = past.reduce((a, x) => a + x.completed, 0);
+    const totalGap = totalIncoming - totalCompleted;
+    const maxVal = past.reduce((a, x) => Math.max(a, x.incoming, x.completed), 0);
+    const maxAbsGap = past.reduce((a, x) => Math.max(a, x.absGap), 0);
+    const widestDay = past.length
+      ? past.reduce((best, cur) => (cur.absGap > best.absGap ? cur : best), past[0])
+      : null;
+    return {
+      start,
+      end: add(6, start),
+      days,
+      totalIncoming,
+      totalCompleted,
+      totalGap,
+      maxVal,
+      maxAbsGap,
+      widestDay: widestDay && widestDay.absGap > 0 ? widestDay : null
+    };
+  }
+  /* Segmen band gap antar dua hari berurutan, dalam indeks hari (boleh pecahan).
+     Jika garis "masuk" dan "selesai" berpotongan di antara dua hari, segmen dipecah tepat di titik potong
+     supaya warna band benar: sign +1 = backlog (masuk > selesai), -1 = selesai lebih banyak, 0 = seimbang. */
+  function gapSegments(days) {
+    const past = days.filter(x => !x.future), out = [];
+    const lerp = (p, q, t) => p + (q - p) * t;
+    for (let i = 0; i < past.length - 1; i++) {
+      const a = past[i], b = past[i + 1], da = a.gap, db = b.gap;
+      const seg = (x0, x1, in0, in1, co0, co1, sign) => out.push({ x0, x1, in0, in1, co0, co1, sign });
+      if (da * db < 0) {
+        const t = da / (da - db), xc = i + t, vc = lerp(a.incoming, b.incoming, t);
+        seg(i, xc, a.incoming, vc, a.completed, vc, Math.sign(da));
+        seg(xc, i + 1, vc, b.incoming, vc, b.completed, Math.sign(db));
+      } else {
+        seg(i, i + 1, a.incoming, b.incoming, a.completed, b.completed, Math.sign(da || db));
+      }
+    }
+    return out;
+  }
   function ratingStats(tasks, mentor) {
     const done = tasks.filter(t => t.st === "selesai" && t.mentor === mentor);
     const rated = done.filter(t => t.rating);
@@ -133,6 +191,6 @@ const Core = (() => {
     return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, i) => { const d = add(i - lead, first); return { d, in: d.startsWith(ym) }; });
   }
   const addMonth = (ym, n) => { const [y, m] = ym.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
-  return { TIMES, MAPEL, KES, LOKASI, ROOMS, MODES, M, date, validDate, add, dd, fmt, dayLbl, when, isValidZoomUrl, studentSessionModeError, sessionModeError, normalizeSessionMode, canSwitchMode, formatSessionMode, scheduleError, fileError, phone, weekly, weekStart, dailyIncoming, ratingStats, monthCount, monthGrid, addMonth };
+  return { TIMES, MAPEL, KES, LOKASI, ROOMS, MODES, M, date, validDate, add, dd, fmt, dayLbl, when, isValidZoomUrl, studentSessionModeError, sessionModeError, normalizeSessionMode, canSwitchMode, formatSessionMode, scheduleError, fileError, phone, weekly, weekStart, dailyIncoming, dailyGap, gapSegments, ratingStats, monthCount, monthGrid, addMonth };
 })();
 if (typeof module !== "undefined") module.exports = Core;

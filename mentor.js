@@ -267,49 +267,135 @@ function hist() {
     ${t.rating ? `<div class="cat !mb-0"><b class="text-warnt" aria-label="${t.rating.stars} dari 5 bintang">${stars(t.rating.stars)}</b> ${t.rating.comment ? esc(t.rating.comment) : "<i>Tanpa komentar</i>"}</div>` : `<div class="text-[12.5px] text-mute">Siswa belum mengisi penilaian.</div>`}</div>`).join("") : `<div class="card text-center text-mute col-span-full">Belum ada riwayat.</div>`;
 }
 
-/* ---------- Riwayat: statistik tugas masuk per hari (line chart, real time dari Store) ---------- */
-let wk = 0;
+/* ---------- Riwayat: grafik gap tugas masuk vs selesai (real time dari Store) ----------
+   Sumber: SEMUA tugas siswa (state.tasks). Masuk = t.createdAt, selesai = t.completedAt (tanggal WIB), Senin–Minggu.
+   Tata letak: plot garis di atas, lalu baris nilai per hari (Masuk / Selesai / Gap) sejajar tiap kolom hari,
+   sehingga angka tidak menimpa garis. Digambar ulang setiap all() berjalan (event "storage", fokus tab, interval 60 detik). */
+let wk = 0;                                                    // 0 = pekan ini, -1 = pekan lalu, dst.
+let cView = "gap";                                             // "gap" (masuk vs selesai) | "incoming" (masuk saja)
 const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const nf = n => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+const fmtGap = g => g > 0 ? `+${g}` : String(g);
+const sumTo = (days, n, key) => days.slice(0, n).reduce((a, x) => a + (x[key] || 0), 0);
+const trendTxt = (now, before) => (now === before ? "= sama" : now > before ? `▲ ${now - before}` : `▼ ${before - now}`) + " vs pekan lalu";
+const kpi = (label, value, sub, tone) => `<div class="rounded-2xl text-center ${tone}" style="padding:12px 8px;min-width:0">
+  <span class="block" style="font-size:12px;font-weight:700;opacity:.85">${label}</span>
+  <b class="block font-extrabold" style="font-size:28px;line-height:1.2">${value}</b>
+  <span class="block" style="font-size:11.5px;opacity:.85;overflow-wrap:anywhere">${sub}</span></div>`;
+
 function chart() {
-  if ($("#p-riwayat").hidden) return;
-  const d = Core.dailyIncoming(state.tasks, wk), prev = Core.dailyIncoming(state.tasks, wk - 1), today = Core.date();
+  if ($("#p-riwayat").hidden) return;                          // lebar kartu baru terbaca saat tab terlihat
+  const g = Core.dailyGap(state.tasks, wk), prev = Core.dailyGap(state.tasks, wk - 1), today = Core.date();
+  const gapView = cView === "gap", past = g.days.filter(x => !x.future), n = past.length;
   const undated = state.tasks.filter(t => !t.createdAt).length;
 
-  const pi = d.peak ? d.days.findIndex(x => x.d === d.peak) : -1;
-  $("#wkTiles").innerHTML = tile(d.total, "Total tugas masuk", "bg-tagb text-brand") + tile(nf(d.avg), "Rata-rata per hari", "bg-soft text-ink") +
-    tile(pi >= 0 ? HARI[pi] : "–", pi >= 0 ? `Hari tersibuk (${d.max} tugas)` : "Hari tersibuk", "bg-warnbg text-warnt");
+  /* ----- Kartu ringkasan ----- */
+  if (gapView) {
+    const tone = g.totalGap > 0 ? "bg-warnbg text-warnt" : g.totalGap < 0 ? "bg-okbg text-okt" : "bg-soft text-ink";
+    const desc = g.totalGap > 0 ? "Belum selesai" : g.totalGap < 0 ? "Selesai lebih banyak" : "Seimbang";
+    $("#wkTiles").innerHTML =
+      kpi("Masuk", g.totalIncoming, trendTxt(g.totalIncoming, sumTo(prev.days, n, "incoming")), "bg-tagb text-brand") +
+      kpi("Selesai", g.totalCompleted, trendTxt(g.totalCompleted, sumTo(prev.days, n, "completed")), "bg-okbg text-okt") +
+      kpi("Gap", fmtGap(g.totalGap), desc, tone);
+  } else {
+    const peak = past.reduce((b, x) => (b && b.incoming >= x.incoming ? b : x), null);
+    $("#wkTiles").innerHTML =
+      kpi("Total masuk", g.totalIncoming, trendTxt(g.totalIncoming, sumTo(prev.days, n, "incoming")), "bg-tagb text-brand") +
+      kpi("Rata-rata/hari", nf(n ? g.totalIncoming / n : 0), "per hari berjalan", "bg-soft text-ink") +
+      kpi("Tersibuk", peak && peak.incoming > 0 ? HARI[g.days.indexOf(peak)] : "–", peak && peak.incoming > 0 ? `${peak.incoming} tugas` : "belum ada", "bg-warnbg text-warnt");
+  }
 
-  $("#wkLbl").textContent = (wk === 0 ? "Pekan ini · " : wk === -1 ? "Pekan lalu · " : "") + fmt(d.start, { day: "numeric", month: "short" }) + " – " + fmt(d.end, { day: "numeric", month: "short" });
+  /* ----- Navigasi pekan, penanda real-time, catatan ----- */
+  $("#wkLegend").hidden = !gapView;
+  $("#wkLbl").textContent = (wk === 0 ? "Pekan ini · " : wk === -1 ? "Pekan lalu · " : "") + fmt(g.start, { day: "numeric", month: "short" }) + " – " + fmt(g.end, { day: "numeric", month: "short" });
   $("#wkPrev").disabled = wk <= -26; $("#wkNext").disabled = wk >= 0; $("#wkNow").hidden = wk === 0;
   $("#wkLive").textContent = "● Real-time · diperbarui " + new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).replace(":", ".") + " WIB";
-  $("#wkNote").textContent = `Pekan sebelumnya: ${prev.total} tugas.` + (wk === 0 ? " Hari yang belum tiba tidak digambar." : "") +
-    (undated ? ` ${undated} tugas lama tanpa tanggal masuk tidak dihitung.` : "");
+  $("#wkNote").textContent = (gapView && g.widestDay ? `Gap harian terbesar: ${HARI[g.days.indexOf(g.widestDay)]} (${fmtGap(g.widestDay.gap)}). ` : "") +
+    `Pekan sebelumnya: ${prev.totalIncoming} masuk, ${prev.totalCompleted} selesai (gap ${fmtGap(prev.totalGap)}).` +
+    (wk === 0 ? " Hari yang belum tiba tidak digambar." : "") + (undated ? ` ${undated} tugas lama tanpa tanggal masuk tidak dihitung.` : "");
 
-  const W = Math.min(720, Math.max(300, Math.round($("#wkChart").clientWidth) || 640)), narrow = W < 480;
-  const H = narrow ? 250 : 280, L = narrow ? 30 : 40, R = narrow ? 14 : 22, T = 30, B = 46, iw = W - L - R, ih = H - T - B;
-  const step = Math.max(1, Math.ceil(Math.max(d.max, 3) / 4)), top = step * 4;
-  const X = i => L + i * iw / 6, Y = v => T + ih - v / top * ih;
-  const f1 = n => n.toFixed(1), pts = d.days.map((x, i) => x.future ? null : [X(i), Y(x.n)]).filter(Boolean);
-  const line = pts.map((p, i) => (i ? "L" : "M") + f1(p[0]) + " " + f1(p[1])).join(" ");
-  const area = pts.length ? `${line} L${f1(pts[pts.length - 1][0])} ${f1(Y(0))} L${f1(pts[0][0])} ${f1(Y(0))} Z` : "";
-  const grid = Array.from({ length: 5 }, (_, k) => `<line x1="${L}" x2="${W - R}" y1="${f1(Y(k * step))}" y2="${f1(Y(k * step))}" style="stroke:var(--line)" stroke-width="${k ? 1 : 1.5}" ${k ? 'stroke-dasharray="4 4"' : ""}/>
-    <text x="${L - 8}" y="${f1(Y(k * step) + 4)}" text-anchor="end" font-size="12" style="fill:var(--mute)">${k * step}</text>`).join("");
-  const dots = d.days.map((x, i) => {
-    const full = fmt(x.d, { weekday: "long", day: "numeric", month: "long" }), now = x.d === today, hi = d.max > 0 && x.n === d.max;
-    const lab = `<text x="${f1(X(i))}" y="${f1(T + ih + 18)}" text-anchor="middle" font-size="13" font-weight="${now ? 800 : 600}" style="fill:${now ? "var(--blue)" : "var(--mute)"}" ${x.future ? 'opacity=".45"' : ""}>${HARI[i]}</text>
-      <text x="${f1(X(i))}" y="${f1(T + ih + 35)}" text-anchor="middle" font-size="12" font-weight="${now ? 800 : 500}" style="fill:${now ? "var(--blue)" : "var(--mute)"}" ${x.future ? 'opacity=".45"' : ""}>${Number(x.d.slice(8))}</text>`;
-    if (x.future) return lab;
-    return lab + `<g><circle cx="${f1(X(i))}" cy="${f1(Y(x.n))}" r="${now ? 7 : 5}" style="fill:${now ? "var(--blue)" : "var(--card)"};stroke:${now ? "#FFC21A" : "var(--blue)"}" stroke-width="${now ? 3 : 2.5}"/>
-      <text x="${f1(X(i))}" y="${f1(Y(x.n) - 13)}" text-anchor="middle" font-size="13" font-weight="800" style="fill:${hi ? "var(--warnt)" : "var(--ink)"}">${x.n}</text>
-      <circle cx="${f1(X(i))}" cy="${f1(Y(x.n))}" r="16" fill="transparent"><title>${full}: ${x.n} tugas masuk${now ? " (hari ini)" : ""}</title></circle></g>`;
+  /* ----- Geometri: tiap hari mendapat satu kolom sama lebar; titik berada di tengah kolom ----- */
+  const W = Math.min(760, Math.max(300, Math.round($("#wkChart").clientWidth) || 680)), narrow = W < 480;
+  const L = narrow ? 52 : 66, R = narrow ? 8 : 14, T = 14, ih = narrow ? 170 : 210, axisH = 42, rowH = 27;
+  const rows = gapView ? [["Masuk", "incoming"], ["Selesai", "completed"], ["Gap", "gap"]] : [["Masuk", "incoming"]];
+  const iw = W - L - R, cw = iw / 7, H = T + ih + axisH + rows.length * rowH + 8;
+  const top = Math.ceil(Math.max(g.maxVal, 3) / 4) * 4, step = top / 4;     // sumbu Y bilangan bulat, 4 sekat
+  const X = i => L + (i + .5) * cw, Y = v => T + ih - v / top * ih, f1 = v => v.toFixed(1);
+  const base = T + ih, tableTop = base + axisH;
+  const wkHasToday = g.days.some(x => x.d === today);
+
+  const hl = wkHasToday ? (() => { const i = g.days.findIndex(x => x.d === today); return `<rect x="${f1(X(i) - cw / 2 + 3)}" y="${T - 8}" width="${f1(cw - 6)}" height="${f1(H - T - 2)}" rx="10" style="fill:var(--soft)"/>`; })() : "";
+  const grid = Array.from({ length: 5 }, (_, k) => {
+    const y = f1(Y(k * step));
+    return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" style="stroke:var(--line)" stroke-width="${k ? 1 : 1.5}" ${k ? 'stroke-dasharray="3 5"' : ""}/>
+      <text x="${L - 10}" y="${f1(Y(k * step) + 4)}" text-anchor="end" font-size="12" style="fill:var(--mute)">${k * step}</text>`;
   }).join("");
-  const label = `Grafik garis tugas masuk per hari, ${fmt(d.start, { day: "numeric", month: "long" })} sampai ${fmt(d.end, { day: "numeric", month: "long" })}. ` + d.days.map((x, i) => `${HARI[i]} ${x.future ? "belum tiba" : x.n}`).join(", ") + ".";
+
+  /* Band gap (kuning = backlog, hijau = selesai lebih banyak), dipecah di titik potong garis */
+  const bands = gapView ? Core.gapSegments(g.days).filter(s => s.sign !== 0).map(s =>
+    `<polygon points="${f1(X(s.x0))},${f1(Y(s.in0))} ${f1(X(s.x1))},${f1(Y(s.in1))} ${f1(X(s.x1))},${f1(Y(s.co1))} ${f1(X(s.x0))},${f1(Y(s.co0))}" fill="${s.sign > 0 ? "rgba(217,119,6,.22)" : "rgba(22,163,74,.20)"}"/>`).join("") : "";
+
+  const path = key => past.map((x, i) => (i ? "L" : "M") + f1(X(i)) + " " + f1(Y(x[key]))).join(" ");
+  const incPath = path("incoming"), comPath = path("completed");
+  const area = !gapView && past.length > 1 ? `<path d="${incPath} L${f1(X(past.length - 1))} ${f1(base)} L${f1(X(0))} ${f1(base)} Z" fill="url(#wkFill)"/>` : "";
+  const lines = (gapView && past.length > 1 ? `<path d="${comPath}" fill="none" style="stroke:var(--okt)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : "") +
+    (past.length > 1 ? `<path d="${incPath}" fill="none" style="stroke:var(--blue)" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>` : "");
+
+  /* Penanda titik: lingkaran = masuk, belah ketupat = selesai (berbeda bentuk, bukan hanya warna) */
+  const markers = past.map((x, i) => {
+    const cx = X(i), now = x.d === today;
+    const circ = `<circle cx="${f1(cx)}" cy="${f1(Y(x.incoming))}" r="${now ? 6.5 : 5}" stroke-width="${now ? 3 : 2.5}" style="fill:${now ? "var(--blue)" : "var(--card)"};stroke:${now ? "#FFC21A" : "var(--blue)"}"/>`;
+    if (!gapView) return circ;
+    const cy = Y(x.completed), r = x.incoming === x.completed ? 3.6 : 5;
+    return circ + `<polygon points="${f1(cx)},${f1(cy - r)} ${f1(cx + r)},${f1(cy)} ${f1(cx)},${f1(cy + r)} ${f1(cx - r)},${f1(cy)}" stroke-width="1.5" style="fill:var(--okt);stroke:var(--card)"/>`;
+  }).join("");
+
+  /* Label hari + baris nilai per hari */
+  const labels = g.days.map((x, i) => {
+    const now = x.d === today, c = now ? "var(--blue)" : "var(--mute)", op = x.future ? ' opacity=".45"' : "";
+    return `<text x="${f1(X(i))}" y="${f1(base + 18)}" text-anchor="middle" font-size="13" font-weight="${now ? 800 : 600}" style="fill:${c}"${op}>${HARI[i]}</text>
+      <text x="${f1(X(i))}" y="${f1(base + 35)}" text-anchor="middle" font-size="12" font-weight="${now ? 800 : 500}" style="fill:${c}"${op}>${Number(x.d.slice(8))}</text>`;
+  }).join("");
+  const table = `<line x1="${L}" x2="${W - R}" y1="${f1(tableTop - 4)}" y2="${f1(tableTop - 4)}" style="stroke:var(--line)"/>` + rows.map(([name, key], r) => {
+    const cy = tableTop + r * rowH + rowH / 2;
+    const cells = g.days.map((x, i) => {
+      const cx = X(i);
+      if (x.future) return `<text x="${f1(cx)}" y="${f1(cy + 4)}" text-anchor="middle" font-size="12" style="fill:var(--mute)" opacity=".4">–</text>`;
+      if (key === "gap") {
+        const pos = x.gap > 0, neg = x.gap < 0;
+        return `<rect x="${f1(cx - 17)}" y="${f1(cy - 10)}" width="34" height="20" rx="10" style="fill:${pos ? "var(--warnbg)" : neg ? "var(--okbg)" : "var(--card)"};stroke:${pos || neg ? "none" : "var(--line)"}"/>
+          <text x="${f1(cx)}" y="${f1(cy + 4)}" text-anchor="middle" font-size="12" font-weight="800" style="fill:${pos ? "var(--warnt)" : neg ? "var(--okt)" : "var(--mute)"}">${fmtGap(x.gap)}</text>`;
+      }
+      return `<text x="${f1(cx)}" y="${f1(cy + 4)}" text-anchor="middle" font-size="13" font-weight="800" style="fill:${key === "incoming" ? "var(--blue)" : "var(--okt)"}">${x[key]}</text>`;
+    }).join("");
+    return `<text x="${L - 10}" y="${f1(cy + 4)}" text-anchor="end" font-size="12" font-weight="700" style="fill:var(--mute)">${name}</text>${cells}`;
+  }).join("");
+
+  /* Hover/tap: satu kolom transparan per hari berisi ringkasan */
+  const hover = g.days.map((x, i) => {
+    if (x.future) return "";
+    const full = fmt(x.d, { weekday: "long", day: "numeric", month: "long" }) + (x.d === today ? " (hari ini)" : "");
+    const tip = gapView ? `${full}: masuk ${x.incoming}, selesai ${x.completed}, gap ${fmtGap(x.gap)}` : `${full}: ${x.incoming} tugas masuk`;
+    return `<rect x="${f1(X(i) - cw / 2)}" y="${T}" width="${f1(cw)}" height="${f1(H - T)}" fill="transparent"><title>${esc(tip)}</title></rect>`;
+  }).join("");
+
+  const label = (gapView ? "Grafik gap tugas masuk dan selesai per hari, " : "Grafik garis tugas masuk per hari, ") +
+    `${fmt(g.start, { day: "numeric", month: "long" })} sampai ${fmt(g.end, { day: "numeric", month: "long" })}. ` +
+    g.days.map((x, i) => `${HARI[i]} ${x.future ? "belum tiba" : gapView ? `masuk ${x.incoming}, selesai ${x.completed}, gap ${fmtGap(x.gap)}` : x.incoming}`).join("; ") + ".";
+  const empty = (gapView ? g.totalIncoming + g.totalCompleted : g.totalIncoming) === 0;
+
   $("#wkChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}" style="display:block;height:auto;overflow:visible">
-    <defs><linearGradient id="wkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3DDB" stop-opacity=".22"/><stop offset="1" stop-color="#3A3DDB" stop-opacity="0"/></linearGradient></defs>
-    ${grid}${area ? `<path d="${area}" fill="url(#wkFill)"/>` : ""}${line ? `<path d="${line}" fill="none" style="stroke:var(--blue)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ""}${dots}
-    ${d.total === 0 ? `<text x="${f1(W / 2)}" y="${f1(T + ih / 2 - 10)}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--mute)">Belum ada tugas masuk${wk === 0 ? " pekan ini" : " pada pekan ini"}</text>` : ""}</svg>`;
+    <defs><linearGradient id="wkFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--blue)" stop-opacity=".2"/><stop offset="1" style="stop-color:var(--blue)" stop-opacity="0"/></linearGradient></defs>
+    ${hl}${grid}${bands}${area}${lines}${markers}${labels}${table}
+    ${empty ? `<text x="${f1(L + iw / 2)}" y="${f1(T + ih / 2 - 6)}" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--mute)">Belum ada data tugas pekan ini</text>` : ""}
+    ${hover}</svg>`;
 }
+
+document.querySelectorAll("[data-cview]").forEach(b => b.onclick = () => {
+  cView = b.dataset.cview;
+  document.querySelectorAll("[data-cview]").forEach(x => x.setAttribute("aria-pressed", x.dataset.cview === cView));
+  chart();
+});
 $("#wkPrev").onclick = () => { wk = Math.max(-26, wk - 1); chart(); };
 $("#wkNext").onclick = () => { wk = Math.min(0, wk + 1); chart(); };
 $("#wkNow").onclick = () => { wk = 0; chart(); };

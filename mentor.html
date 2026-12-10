@@ -121,19 +121,39 @@
 <!-- ===== Riwayat ===== -->
 <section id="p-riwayat" class="mt-6" hidden>
   <div class="card" id="wk" aria-labelledby="wkT">
+    <!-- Baris 1: judul + navigasi pekan -->
     <div class="flex flex-wrap items-center gap-2.5">
-      <h2 class="text-xl font-extrabold" id="wkT">Statistik Tugas Masuk</h2>
-      <span class="tag !bg-okbg !text-okt" id="wkLive"></span>
-      <div class="ml-auto max-sm:ml-0 max-sm:basis-full flex items-center justify-between gap-1.5">
+      <div style="flex:1 1 260px;min-width:0">
+        <h2 class="text-xl font-extrabold" id="wkT">Gap Tugas Masuk vs Selesai</h2>
+        <p class="text-sm text-mute" style="margin-top:2px">Selisih tugas yang masuk dan yang selesai setiap hari. Gap positif berarti ada tugas yang belum tuntas.</p>
+      </div>
+      <div class="flex items-center gap-1.5 max-sm:basis-full justify-between">
         <button type="button" class="ib bg-soft" id="wkPrev" aria-label="Pekan sebelumnya">‹</button>
         <b class="text-sm text-center px-1" id="wkLbl" aria-live="polite"></b>
         <button type="button" class="ib bg-soft" id="wkNext" aria-label="Pekan berikutnya">›</button>
         <button type="button" class="btn btn-soft btn-sm" id="wkNow" hidden>Pekan ini</button>
       </div>
     </div>
-    <p class="sub">Jumlah tugas baru dari siswa yang masuk ke antrean tiap hari. Pakai untuk mengevaluasi beban kerja dan menyiapkan slot.</p>
-    <div class="grid gap-3 mb-4" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="wkTiles"></div>
-    <div id="wkChart"></div>
+
+    <!-- Baris 2: pilihan tampilan + penanda real-time -->
+    <div class="flex flex-wrap items-center gap-2.5" style="margin-top:14px">
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Mode tampilan grafik">
+        <button type="button" class="chip" data-cview="gap" aria-pressed="true">Gap &amp; Tren</button>
+        <button type="button" class="chip" data-cview="incoming" aria-pressed="false">Masuk saja</button>
+      </div>
+      <span class="tag !bg-okbg !text-okt ml-auto max-sm:ml-0" id="wkLive"></span>
+    </div>
+
+    <!-- Legend (warna ditulis inline agar tidak bergantung pada build Tailwind) -->
+    <div class="flex flex-wrap items-center text-xs font-semibold text-mute" id="wkLegend" style="gap:8px 18px;margin-top:14px">
+      <span class="inline-flex items-center" style="gap:6px"><svg width="22" height="12" aria-hidden="true"><line x1="0" y1="6" x2="22" y2="6" stroke-width="2.75" stroke-linecap="round" style="stroke:var(--blue)"/><circle cx="11" cy="6" r="4" stroke-width="2.25" style="fill:var(--card);stroke:var(--blue)"/></svg>Tugas masuk</span>
+      <span class="inline-flex items-center" style="gap:6px"><svg width="22" height="12" aria-hidden="true"><line x1="0" y1="6" x2="22" y2="6" stroke-width="2.75" stroke-linecap="round" style="stroke:var(--okt)"/><polygon points="11,1.5 15.5,6 11,10.5 6.5,6" style="fill:var(--okt)"/></svg>Tugas selesai</span>
+      <span class="inline-flex items-center" style="gap:6px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:rgba(217,119,6,.28)"></i>Gap positif: belum selesai</span>
+      <span class="inline-flex items-center" style="gap:6px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:rgba(22,163,74,.28)"></i>Gap negatif: selesai lebih banyak</span>
+    </div>
+
+    <div class="grid gap-3" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px" id="wkTiles"></div>
+    <div id="wkChart" style="margin-top:14px"></div>
     <p class="text-xs text-mute mt-2" id="wkNote"></p>
   </div>
   <div class="card"><h2 class="text-xl font-extrabold">Riwayat pembahasan</h2><p class="sub !mb-0">Tugas yang sudah selesai beserta catatan pembahasan dan penilaian siswa.</p></div>
