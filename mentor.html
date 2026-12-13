@@ -14,19 +14,16 @@
 <div class="max-w-[1240px] mx-auto px-5">
 <header class="flex flex-wrap items-center gap-x-8 gap-y-3 mt-4 mb-5 px-7 py-3.5 bg-card rounded-[30px] shadow-card max-md:px-4 sticky top-2 z-10">
 
-  <!-- Kiri: logo (lebar fleksibel) -->
   <a href="#" id="homeBtn" aria-label="Sang Juara School, kembali ke beranda" class="flex-1 max-md:flex-none">
     <img src="logo.png" alt="Sang Juara School" class="logo-img h-10 md:h-11 w-auto">
   </a>
 
-  <!-- Tengah: menu -->
   <nav class="flex gap-1 bg-soft rounded-full p-1 max-md:order-3 max-md:w-full" role="tablist" aria-label="Menu mentor">
     <button class="tab max-md:flex-1 max-md:px-2" role="tab" data-t="beranda" aria-selected="true">Beranda</button>
     <button class="tab max-md:flex-1 max-md:px-2" role="tab" data-t="jadwal" aria-selected="false">Jadwal Sesi</button>
     <button class="tab max-md:flex-1 max-md:px-2" role="tab" data-t="riwayat" aria-selected="false">Riwayat</button>
   </nav>
 
-  <!-- Kanan: tombol (lebar fleksibel, rata kanan) -->
   <div class="flex flex-1 justify-end items-center gap-2.5 max-md:flex-none max-md:ml-auto">
     <button class="ib" id="theme" aria-label="Ganti tema"><i data-ic="moon" data-s="18"></i></button>
     <button class="ib" id="bell" aria-label="Notifikasi"><i data-ic="bell" data-s="18"></i><span class="absolute top-1.5 right-[7px] w-[9px] h-[9px] rounded-full bg-[#E5484D] border-2 border-card"></span></button>
@@ -44,7 +41,6 @@
     <span class="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide bg-white/15 rounded-full px-3 py-1"><i class="w-2 h-2 rounded-full bg-sun"></i>PANEL MENTOR</span>
     <h1 class="font-extrabold text-[clamp(26px,3.6vw,38px)] leading-[1.15] mt-3.5 mb-2.5" id="hello"></h1>
     <p class="opacity-90" id="helloSub"></p>
-    <!-- 4 KPI: 2 baris x 2 kolom, tepat di bawah sapaan -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5" id="stats"></div>
   </section>
 
@@ -76,7 +72,7 @@
     </div>
   </div>
 
-  <!-- ===== Antrean tugas (dipindah ke bawah Beranda) ===== -->
+  <!-- ===== Antrean tugas ===== -->
   <section id="antrean" class="mt-6" aria-labelledby="antreanT">
     <div class="card">
       <div class="flex flex-wrap items-center gap-2.5 pb-3.5 mb-4 border-b border-line">
@@ -90,7 +86,6 @@
       </div>
       <div class="flex flex-wrap gap-1.5" id="fs"></div>
     </div>
-    <!-- kartu tugas tersusun menyamping (grid responsif), turun ke baris berikutnya bila tidak muat -->
     <div id="list" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(290px,1fr))]"></div>
   </section>
 </section>
@@ -125,6 +120,42 @@
 
 <!-- ===== Riwayat ===== -->
 <section id="p-riwayat" class="mt-6" hidden>
+  <div class="card" id="wk" aria-labelledby="wkT">
+    <!-- Baris 1: judul + navigasi pekan -->
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div style="flex:1 1 260px;min-width:0">
+        <h2 class="text-xl font-extrabold" id="wkT">Gap Tugas Masuk vs Selesai</h2>
+        <p class="text-sm text-mute" style="margin-top:2px">Selisih tugas yang masuk dan yang selesai setiap hari. Gap positif berarti ada tugas yang belum tuntas.</p>
+      </div>
+      <div class="flex items-center gap-1.5 max-sm:basis-full justify-between">
+        <button type="button" class="ib bg-soft" id="wkPrev" aria-label="Pekan sebelumnya">‹</button>
+        <b class="text-sm text-center px-1" id="wkLbl" aria-live="polite"></b>
+        <button type="button" class="ib bg-soft" id="wkNext" aria-label="Pekan berikutnya">›</button>
+        <button type="button" class="btn btn-soft btn-sm" id="wkNow" hidden>Pekan ini</button>
+      </div>
+    </div>
+
+    <!-- Baris 2: pilihan tampilan + penanda real-time -->
+    <div class="flex flex-wrap items-center gap-2.5" style="margin-top:14px">
+      <div class="flex flex-wrap gap-1.5" role="group" aria-label="Mode tampilan grafik">
+        <button type="button" class="chip" data-cview="gap" aria-pressed="true">Gap &amp; Tren</button>
+        <button type="button" class="chip" data-cview="incoming" aria-pressed="false">Masuk saja</button>
+      </div>
+      <span class="tag !bg-okbg !text-okt ml-auto max-sm:ml-0" id="wkLive"></span>
+    </div>
+
+    <!-- Legend (warna ditulis inline agar tidak bergantung pada build Tailwind) -->
+    <div class="flex flex-wrap items-center text-xs font-semibold text-mute" id="wkLegend" style="gap:8px 18px;margin-top:14px">
+      <span class="inline-flex items-center" style="gap:6px"><svg width="22" height="12" aria-hidden="true"><line x1="0" y1="6" x2="22" y2="6" stroke-width="2.75" stroke-linecap="round" style="stroke:var(--blue)"/><circle cx="11" cy="6" r="4" stroke-width="2.25" style="fill:var(--card);stroke:var(--blue)"/></svg>Tugas masuk</span>
+      <span class="inline-flex items-center" style="gap:6px"><svg width="22" height="12" aria-hidden="true"><line x1="0" y1="6" x2="22" y2="6" stroke-width="2.75" stroke-linecap="round" style="stroke:var(--okt)"/><polygon points="11,1.5 15.5,6 11,10.5 6.5,6" style="fill:var(--okt)"/></svg>Tugas selesai</span>
+      <span class="inline-flex items-center" style="gap:6px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:rgba(217,119,6,.28)"></i>Gap positif: belum selesai</span>
+      <span class="inline-flex items-center" style="gap:6px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:rgba(22,163,74,.28)"></i>Gap negatif: selesai lebih banyak</span>
+    </div>
+
+    <div class="grid gap-3" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px" id="wkTiles"></div>
+    <div id="wkChart" style="margin-top:14px"></div>
+    <p class="text-xs text-mute mt-2" id="wkNote"></p>
+  </div>
   <div class="card"><h2 class="text-xl font-extrabold">Riwayat pembahasan</h2><p class="sub !mb-0">Tugas yang sudah selesai beserta catatan pembahasan dan penilaian siswa.</p></div>
   <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(290px,1fr))]" id="hist"></div>
 </section>
@@ -136,9 +167,28 @@
   <div id="dK" class="cat"></div>
   <label class="lbl" for="dSt">Status tugas</label>
   <select class="field" id="dSt"><option value="baru">Baru</option><option value="jadwal">Dijadwalkan</option><option value="selesai">Selesai</option></select>
-  <div id="dJ" class="grid sm:grid-cols-2 gap-3" hidden>
-    <div><label class="lbl" for="dD">Tanggal sesi</label><input class="field" id="dD" type="date"></div>
-    <div><label class="lbl" for="dTm">Jam sesi</label><select class="field" id="dTm"></select></div>
+  <div id="dJ" hidden>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <div><label class="lbl" for="dD">Tanggal sesi</label><input class="field" id="dD" type="date"></div>
+      <div><label class="lbl" for="dTm">Jam sesi</label><select class="field" id="dTm"></select></div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <div>
+        <label class="lbl" for="dMode">Mode sesi</label>
+        <select class="field" id="dMode">
+          <option value="offline">Offline (Ruangan)</option>
+          <option value="online">Online (Zoom)</option>
+        </select>
+      </div>
+      <div id="dRoomWrap">
+        <label class="lbl" for="dRoom">Ruangan offline</label>
+        <select class="field" id="dRoom"></select>
+      </div>
+      <div id="dZoomWrap" hidden>
+        <label class="lbl" for="dZoom">Tautan Zoom dari Mentor</label>
+        <input class="field" id="dZoom" type="url" placeholder="https://us06web.zoom.us/j/...">
+      </div>
+    </div>
   </div>
   <label class="lbl" for="dN">Catatan pembahasan <small>Dilihat siswa di riwayat</small></label>
   <textarea maxlength="4000" class="field min-h-24 resize-y" id="dN" placeholder="Contoh: Dibahas ulang aturan rantai dan latihan 3 soal serupa."></textarea>
